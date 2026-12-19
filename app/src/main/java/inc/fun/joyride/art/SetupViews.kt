@@ -15,6 +15,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.text.LineBreaker
 import android.media.AudioManager
+import android.text.InputType
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextPaint
@@ -31,6 +32,7 @@ import android.view.animation.OvershootInterpolator
 import android.widget.*
 import androidx.core.net.toUri
 import inc.`fun`.joyride.AccessGuide
+import inc.`fun`.joyride.GeminiAuthStore
 import inc.`fun`.joyride.R
 import kotlin.math.roundToInt
 
@@ -369,82 +371,89 @@ internal class SetupView(
     }
 }
 
-/** Reuse the setup artwork and controls, with a small lock attached to Joy. */
-private class SkydiveAccessView(context: Context, switch: () -> Unit) :
-    LinearLayout(context) {
-    private val title = context.title("")
-    private val detail = context.label("").apply {
-        accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
-        setLinkTextColor(0xff67b3ff.toInt())
-        movementMethod = LinkMovementMethod.getInstance()
+/** Gemini API Key & Model setup screen matching Joyride's dark setup aesthetic. */
+internal class GeminiKeyView(
+    context: Context,
+    auth: GeminiAuthStore,
+    back: () -> Unit,
+    private val onSaved: () -> Unit,
+    openKeyHelp: () -> Unit
+) : LinearLayout(context) {
+    private val heading = context.title(context.getString(R.string.gemini_setup_title))
+    private val detail = context.label(context.getString(R.string.sharing_notice))
+    private val keyInput = EditText(context).apply {
+        hint = context.getString(R.string.gemini_api_key_hint)
+        setText(auth.getApiKey().orEmpty())
+        setTextColor(ink)
+        setHintTextColor(0xff6b6b70.toInt())
+        textSize = 15f
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        setSingleLine(true)
+        setPadding(context.dp(16), context.dp(14), context.dp(16), context.dp(14))
+        background = GradientDrawable().apply {
+            setColor(0xff1c1c1e.toInt())
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), 0xff3a3a3c.toInt())
+        }
     }
-    private val action = context.pill(context.getString(R.string.switch_account), tap = switch)
+    private val modelSpinner = Spinner(context).apply {
+        val models = GeminiAuthStore.AVAILABLE_MODELS
+        adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, models)
+        val idx = models.indexOf(auth.selectedModel).coerceAtLeast(0)
+        setSelection(idx)
+        setPadding(context.dp(12), context.dp(10), context.dp(12), context.dp(10))
+        background = GradientDrawable().apply {
+            setColor(0xff1c1c1e.toInt())
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), 0xff3a3a3c.toInt())
+        }
+    }
+    private val errorLabel = context.label("", size = 13, color = 0xffff6961.toInt()).apply {
+        visibility = GONE
+    }
+    private val saveBtn = context.pill(context.getString(R.string.save_and_continue)) {
+        val key = keyInput.text?.toString()?.trim().orEmpty()
+        if (key.isEmpty()) {
+            errorLabel.text = "Please enter a valid Gemini API key."
+            errorLabel.visibility = VISIBLE
+            return@pill
+        }
+        errorLabel.visibility = GONE
+        auth.saveApiKey(key)
+        auth.selectedModel = modelSpinner.selectedItem as String
+        onSaved()
+    }
+    private val getKeyLink = context.label(context.getString(R.string.gemini_get_key), size = 14, color = 0xff67b3ff.toInt()).apply {
+        minimumHeight = context.dp(44)
+        setOnClickListener { openKeyHelp() }
+    }
 
     init {
         orientation = VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(context.dp(30), 0, context.dp(30), 0)
-        val side = context.dp(204)
-        addView(AccessArt(context), side, side)
-        addView(title, MATCH_PARENT, WRAP_CONTENT)
-        addView(detail, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(10) })
-        addView(action, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-            topMargin = context.dp(24)
-            action.setPadding(context.dp(28), context.dp(12), context.dp(28), context.dp(12))
-        })
+        setPagePadding(top = context.dp(4))
+        addView(ImageButton(context).apply {
+            setImageResource(R.drawable.back)
+            contentDescription = "Back"
+            background = null
+            setOnClickListener { back() }
+        }, LayoutParams(context.dp(48), context.dp(48)).apply { marginStart = -context.dp(18) })
+        addView(heading, MATCH_PARENT, WRAP_CONTENT)
+        addView(context.illustration(SkyView.Scene.SIGN_IN), LayoutParams(MATCH_PARENT, context.dp(140), 1f))
+        addView(detail, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = context.dp(16) })
+        addView(keyInput, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = context.dp(10) })
+        addView(modelSpinner, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = context.dp(8) })
+        addView(errorLabel, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = context.dp(8) })
+        addView(saveBtn, MATCH_PARENT, WRAP_CONTENT)
+        addView(getKeyLink, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(8) })
     }
 
-    fun show(signing: Boolean, finishing: Boolean, canResume: Boolean, error: String?) {
-        title.setText(if (signing) R.string.switch_account else R.string.skydive_access_title)
-        detail.text = when {
-            signing && !finishing -> "Finish sign-in in your browser, then return here."
-            signing || !error.isNullOrEmpty() -> error
-            else -> context.getText(R.string.skydive_access_detail)
-        }
-        detail.visibility = if (detail.text.isEmpty()) GONE else VISIBLE
-        action.text = when {
-            finishing -> "Finishing sign-in…"
-            !signing -> context.getString(R.string.switch_account)
-            canResume -> "Continue sign-in"
-            else -> "Opening sign-in…"
-        }
-        action.isEnabled = !signing || canResume
-        action.alpha = if (action.isEnabled) 1f else .6f
-    }
-}
-
-private class AccessArt(context: Context) : View(context) {
-    private val joy = requireNotNull(context.getDrawable(R.drawable.cursor)).apply { setBounds(53, 61, 175, 183) }
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glow = RadialGradient(120f, 120f, 120f, 0x663678ff, Color.TRANSPARENT, Shader.TileMode.CLAMP)
-
-    override fun onDraw(canvas: Canvas) = with(canvas) {
-        save()
-        scale(this@AccessArt.width / 240f, this@AccessArt.height / 240f)
-        paint.style = Paint.Style.FILL
-        paint.shader = glow
-        drawCircle(120f, 120f, 120f, paint)
-        paint.shader = null
-        save()
-        rotate(-9f, 114f, 122f)
-        joy.draw(this)
-        restore()
-        paint.color = 0xff408bff.toInt()
-        drawCircle(159f, 153f, 25f, paint)
-        paint.color = Color.WHITE
-        drawRoundRect(149f, 150f, 169f, 165f, 4f, 4f, paint)
-        paint.strokeWidth = 3.6f
-        paint.style = Paint.Style.STROKE
-        drawRoundRect(153f, 141f, 165f, 158f, 6f, 6f, paint)
-        restore()
-    }
+    private fun dp(v: Int) = context.dp(v)
 }
 
 internal class HomeView(context: Context, start: () -> Unit, options: (View) -> Unit, discord: () -> Unit) :
     FrameLayout(context) {
     private val art = context.illustration(SkyView.Scene.HOME)
     private val control = FrameLayout(context)
-    private var access: SkydiveAccessView? = null
     private val footer = LinearLayout(context)
     private val status = context.label("").apply { accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE }
     private val menu = ImageButton(context).apply {
@@ -518,42 +527,19 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
     // Keep the button centered unless the footer or a multi-line error would overlap it.
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         super.onMeasure(widthSpec, heightSpec)
-        val required = (access?.measuredHeight ?: control.measuredHeight) +
-            (if (access == null) status.measuredHeight else 0) + footer.measuredHeight + context.dp(96)
+        val required = control.measuredHeight + status.measuredHeight + footer.measuredHeight + context.dp(96)
         if (measuredHeight < required) super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(required, MeasureSpec.EXACTLY))
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
-        access?.let {
-            // Center the visible artwork and controls between the menu and footer.
-            // The top 52dp of Joy's illustration is just the glow.
-            val top = (menu.bottom + footer.top - it.height - context.dp(52)) / 2
-            it.offsetTopAndBottom(top - it.top)
-            return
-        }
         val room = footer.top - status.measuredHeight - context.dp(32)
         control.offsetTopAndBottom(minOf(0, room - control.bottom))
         status.offsetTopAndBottom(control.bottom + context.dp(16) - status.top)
     }
 
-    fun showAccount(signing: Boolean, finishing: Boolean, canResume: Boolean, error: String?, switch: () -> Unit) {
-        control.visibility = GONE
-        status.visibility = GONE
-        menu.visibility = if (signing) INVISIBLE else VISIBLE
-        val panel = access ?: SkydiveAccessView(context, switch).also {
-            access = it
-            addView(it, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER))
-        }
-        panel.show(signing, finishing, canResume, error)
-    }
-
     fun show(live: Boolean, pending: Boolean, message: String, addWidget: (() -> Unit)? = null) {
-        access?.let {
-            removeView(it)
-            access = null
-            control.visibility = VISIBLE
-        }
+        control.visibility = VISIBLE
         (art.getChildAt(0) as? SkyView)?.setLive(live)
         button.text = if (live) "Stop" else "Start"
         button.contentDescription = context.getString(if (live) R.string.stop_session else R.string.start_voice)

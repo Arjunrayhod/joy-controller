@@ -60,6 +60,42 @@ internal class SkydiveGesture(private val ax: SkydiveWindows, private val screen
 
     private fun at(x: Float, y: Float) = Path().apply { moveTo(x, y) }
 
+    fun tapScreen(x: Float, y: Float, done: (Boolean) -> Unit) {
+        val cx = x.coerceIn(0f, (screen.width() - 1).toFloat())
+        val cy = y.coerceIn(0f, (screen.height() - 1).toFloat())
+        overlay.point(cx, cy, true)
+        dispatch(StrokeDescription(at(cx, cy), 0, 45), done)
+    }
+
+    fun swipeScreen(
+        startX: Float, startY: Float, endX: Float, endY: Float,
+        durationMs: Long = 220L, done: (Boolean) -> Unit
+    ) {
+        val sx = startX.coerceIn(0f, (screen.width() - 1).toFloat())
+        val sy = startY.coerceIn(0f, (screen.height() - 1).toFloat())
+        val ex = endX.coerceIn(0f, (screen.width() - 1).toFloat())
+        val ey = endY.coerceIn(0f, (screen.height() - 1).toFloat())
+        val dur = durationMs.coerceIn(50L, 1500L)
+        overlay.point(sx, sy, true)
+        overlay.point(ex, ey, false, dur)
+        val path = at(sx, sy).apply { lineTo(ex, ey) }
+        dispatch(StrokeDescription(path, 0, dur), done)
+    }
+
+    fun scrollDirection(direction: String, done: (Boolean) -> Unit) {
+        val w = screen.width().toFloat()
+        val h = screen.height().toFloat()
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        when (direction.trim().uppercase()) {
+            "DOWN" -> swipeScreen(cx, h * 0.72f, cx, h * 0.28f, 260L, done)
+            "UP" -> swipeScreen(cx, h * 0.28f, cx, h * 0.72f, 260L, done)
+            "LEFT" -> swipeScreen(w * 0.8f, cy, w * 0.2f, cy, 260L, done)
+            "RIGHT" -> swipeScreen(w * 0.2f, cy, w * 0.8f, cy, 260L, done)
+            else -> done(false)
+        }
+    }
+
     fun apply(method: String, p: JSONObject, width: Int, height: Int, done: (Boolean) -> Unit) {
         val sx = screen.width().toFloat() / width
         val sy = screen.height().toFloat() / height
