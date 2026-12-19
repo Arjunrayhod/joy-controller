@@ -210,6 +210,10 @@ class SkydiveForeground : Service() {
                 val ok = LocalCommandRouter.navigate(ax, action)
                 finishToolCall(id, name, ok, if (ok) "Navigated $action" else "Navigation $action failed")
             }
+            "inspect_screen" -> {
+                val reason = args.optString("reason", "Inspect screen")
+                finishToolCall(id, name, true, "Captured fresh screen: $reason", delayMs = 50L)
+            }
             "scroll" -> {
                 val dir = args.optString("direction", "DOWN")
                 gesture?.scrollDirection(dir) { ok ->

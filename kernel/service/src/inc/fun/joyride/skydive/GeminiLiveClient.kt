@@ -279,6 +279,10 @@ internal class GeminiLiveClient(
               2. Navigate step-by-step using tap_element(text_or_id) or tap(x, y) (e.g., Create / '+', 'Reel', select clip, 'Next', 'Edit', 'Text', 'Audio', 'Next').
               3. Tap the caption field (e.g. "Write a caption..."), use googleSearch if trending hashtags are needed, and call type_text(text) to enter the caption and hashtags.
               4. Stop BEFORE tapping the final 'Share' or 'Post' button and ask the user "Ready to share?" for confirmation.
+            - For CapCut & Video Editing (Autonomous Creative Director + Reference Video Matching):
+              1. You have full creative authority to make editing decisions on your own (pacing, cuts, transitions, filters/adjustments, auto-captions, text overlays, speed, effects, or CapCut templates) when the user asks you to edit a reel or video.
+              2. If the user plays a REFERENCE VIDEO on screen (in Instagram, YouTube, or Gallery), use inspect_screen(reason) to observe its visual style, pacing, text placement, color tone, and effects. Summarize the style plan briefly, then open CapCut (open_app("CapCut")) and recreate that style step-by-step on the user's clip.
+              3. In CapCut, navigate step-by-step: 'New project' -> select video -> 'Add' -> use Edit/Split/Speed/Audio/Text/Auto captions/Effects/Filters/Adjust. Use swipe(...) for timeline scrubbing or slider adjustments. Ask confirmation before final Export/Share if unsure.
             - Prefer tap_element(text_or_id) when an interactive element's text, contentDescription, or resourceId is visible in [ACTIVE_UI_TREE], as it taps the exact center coordinates.
             - Use tap(x, y) using the exact coordinates from the screenshot / UI tree bounds when tap_element isn't specific enough.
             - Use open_app(package_name_or_app_name) to launch apps directly.
@@ -305,6 +309,8 @@ internal class GeminiLiveClient(
                 mapOf("package_name_or_app_name" to "string"), listOf("package_name_or_app_name")))
             .put(decl("navigate", "Perform a system navigation action: BACK, HOME, or RECENTS.",
                 mapOf("action" to "string"), listOf("action")))
+            .put(decl("inspect_screen", "Capture a fresh screenshot and UI tree right now (useful for watching a reference video or checking CapCut timeline state).",
+                mapOf("reason" to "string"), listOf("reason")))
 
         return JSONObject().put(
             "setup",
