@@ -25,15 +25,14 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses || true
-
-      - name: Install required Android SDK components
+      - name: Accept Android SDK licenses & install components
         run: |
-          sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools" || true
+          SDK_BIN="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDK_BIN" ]; then
+            SDK_BIN="$(find "${ANDROID_HOME}/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          fi
+          yes | "$SDK_BIN" --licenses || true
+          "$SDK_BIN" "platform-tools" "build-tools;35.0.0" || true
 
       - name: Cache Gradle dependencies
         uses: actions/cache@v4
