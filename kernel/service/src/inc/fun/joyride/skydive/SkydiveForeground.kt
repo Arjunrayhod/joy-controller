@@ -10,6 +10,7 @@ import android.os.*
 import android.util.Log
 import android.view.WindowManager
 import android.widget.Toast
+import inc.`fun`.joyride.AgentMemoryStore
 import inc.`fun`.joyride.GeminiAuthStore
 import inc.`fun`.joyride.MainActivity
 import inc.`fun`.joyride.R
@@ -115,6 +116,7 @@ class SkydiveForeground : Service() {
                 apiKey = apiKey,
                 primaryModel = auth.selectedModel,
                 fallbackModel = auth.fallbackModel,
+                learnedMemory = AgentMemoryStore(this).formatForPrompt(),
                 listener = geminiListener
             )
             gemini = client
@@ -213,6 +215,12 @@ class SkydiveForeground : Service() {
             "inspect_screen" -> {
                 val reason = args.optString("reason", "Inspect screen")
                 finishToolCall(id, name, true, "Captured fresh screen: $reason", delayMs = 50L)
+            }
+            "save_learned_rule" -> {
+                val rule = args.optString("rule")
+                val ok = AgentMemoryStore(this).addRule(rule)
+                if (ok) controls?.announce("Saved to memory")
+                finishToolCall(id, name, ok, if (ok) "Remembered: $rule" else "Empty rule", delayMs = 50L)
             }
             "scroll" -> {
                 val dir = args.optString("direction", "DOWN")

@@ -334,6 +334,9 @@ class MainActivity : ComponentActivity() {
         layout.addView(timeoutLabel)
         layout.addView(timeoutSpinner)
 
+        val memory = AgentMemoryStore(this)
+        val memoryCount = memory.getAll().size
+
         dialog?.dismiss()
         dialog = AlertDialog.Builder(this)
             .setTitle(R.string.gemini_settings)
@@ -344,6 +347,10 @@ class MainActivity : ComponentActivity() {
                 auth.selectedModel = models[modelSpinner.selectedItemPosition]
                 auth.sessionTimeoutMinutes = timeouts[timeoutSpinner.selectedItemPosition]
                 Toast.makeText(this, "Gemini settings saved", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("Clear Memory ($memoryCount)") { _, _ ->
+                memory.clear()
+                Toast.makeText(this, "Learned memory cleared", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Cancel", null)
             .show()

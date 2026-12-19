@@ -18,6 +18,7 @@ internal class GeminiLiveClient(
     private val apiKey: String,
     private val primaryModel: String,
     private val fallbackModel: String,
+    private val learnedMemory: String = "",
     private val listener: Listener,
 ) : AutoCloseable {
 
@@ -288,10 +289,12 @@ internal class GeminiLiveClient(
             - Use open_app(package_name_or_app_name) to launch apps directly.
             - Use type_text(text) to type into focused input fields, swipe(...) or scroll(direction) to scroll, and navigate(action) for BACK, HOME, or RECENTS.
             
+            - Self-Learning Memory: Whenever the user teaches you a new workflow, preference, or shortcut (or says "remember this" / "yaad rakhna"), call save_learned_rule(rule) to save it permanently across future sessions.
+            
             SAFETY RULES:
             - If a tool returns status="confirmation_required", STOP and ask the user verbally for explicit confirmation before attempting that action again.
             - Never auto-confirm UPI/banking payments, OTP/PIN/password entries, or final social media Post/Share/Publish buttons without the user's explicit verbal confirmation.
-        """.trimIndent()
+        """.trimIndent() + learnedMemory
 
         val functionDeclarations = JSONArray()
             .put(decl("tap", "Tap at screen coordinates (x, y) matching the latest screenshot/UI tree.",
@@ -311,6 +314,8 @@ internal class GeminiLiveClient(
                 mapOf("action" to "string"), listOf("action")))
             .put(decl("inspect_screen", "Capture a fresh screenshot and UI tree right now (useful for watching a reference video or checking CapCut timeline state).",
                 mapOf("reason" to "string"), listOf("reason")))
+            .put(decl("save_learned_rule", "Save a user preference, workflow, or recurring task rule permanently so you remember it in future sessions.",
+                mapOf("rule" to "string"), listOf("rule")))
 
         return JSONObject().put(
             "setup",
