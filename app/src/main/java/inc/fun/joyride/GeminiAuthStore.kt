@@ -22,6 +22,7 @@ class GeminiAuthStore(context: Context) {
         private const val PREF_MODEL = "gemini_model"
         private const val PREF_FALLBACK_MODEL = "gemini_fallback_model"
         private const val PREF_TIMEOUT_MINUTES = "session_timeout_minutes"
+        private const val PREF_LIVE_SCREEN_SHARE = "live_screen_share"
 
         const val DEFAULT_MODEL = "gemini-2.5-flash-native-audio-preview-12-2025"
         const val DEFAULT_FALLBACK_MODEL = "gemini-2.0-flash-live-001"
@@ -100,5 +101,12 @@ class GeminiAuthStore(context: Context) {
         get() = store.getInt(PREF_TIMEOUT_MINUTES, 0).coerceAtLeast(0)
         set(value) {
             store.edit().putInt(PREF_TIMEOUT_MINUTES, value.coerceAtLeast(0)).apply()
+        }
+
+    /** When true, streams ~1 FPS JPEG frames continuously instead of on-demand only. */
+    var liveScreenShare: Boolean
+        get() = store.getBoolean(PREF_LIVE_SCREEN_SHARE, false)
+        set(value) {
+            store.edit().putBoolean(PREF_LIVE_SCREEN_SHARE, value).apply()
         }
 }

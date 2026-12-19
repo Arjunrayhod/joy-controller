@@ -60,6 +60,15 @@ class SkydiveForeground : Service() {
         end(getString(R.string.pill_timeout), timedOut = true)
     }
 
+    private var liveShareEnabled = false
+    private val liveShareRunnable = object : Runnable {
+        override fun run() {
+            if (active !== this@SkydiveForeground || !liveShareEnabled) return
+            captureAndSendContext(useRealtimeImageOnly = true)
+            main.postDelayed(this, 1000L)
+        }
+    }
+
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -135,6 +144,7 @@ class SkydiveForeground : Service() {
             if (timeoutMins > 0) {
                 main.postDelayed(timeoutRunnable, timeoutMins * 60_000L)
             }
+            liveShareEnabled = auth.liveScreenShare
         } catch (e: Exception) {
             Log.e("Joyride", "Could not start Gemini session", e)
             end("Could not start Gemini session. Check permissions and API key.")
@@ -152,6 +162,9 @@ class SkydiveForeground : Service() {
                 observe()
                 // Send initial screen context once UI settles
                 main.postDelayed({ captureAndSendContext("Initial screen state") }, 400L)
+                if (liveShareEnabled) {
+                    main.postDelayed(liveShareRunnable, 1200L)
+                }
                 Log.i("Joyride", "Gemini Live connected ($model) in ${SystemClock.elapsedRealtime() - start} ms")
             }
         }
@@ -400,6 +413,7 @@ class SkydiveForeground : Service() {
     fun end(reason: String? = null, timedOut: Boolean = false) {
         if (active !== this) return
         current.value = null
+        liveShareEnabled = false
         ax.clearBinding()
         generation = -1
         main.removeCallbacksAndMessages(null)

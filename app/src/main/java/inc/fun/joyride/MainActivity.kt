@@ -327,12 +327,18 @@ class MainActivity : ComponentActivity() {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, timeoutLabels)
             setSelection(timeouts.indexOf(auth.sessionTimeoutMinutes).coerceAtLeast(0))
         }
+        val liveShareSwitch = CheckBox(this).apply {
+            text = "Real-Time Screen Share (1 FPS, uses more quota)"
+            isChecked = auth.liveScreenShare
+            setPadding(0, dp(12), 0, 0)
+        }
         layout.addView(keyLabel)
         layout.addView(keyEdit)
         layout.addView(modelLabel)
         layout.addView(modelSpinner)
         layout.addView(timeoutLabel)
         layout.addView(timeoutSpinner)
+        layout.addView(liveShareSwitch)
 
         val memory = AgentMemoryStore(this)
         val memoryCount = memory.getAll().size
@@ -346,6 +352,7 @@ class MainActivity : ComponentActivity() {
                 if (newKey.isNotEmpty()) auth.saveApiKey(newKey)
                 auth.selectedModel = models[modelSpinner.selectedItemPosition]
                 auth.sessionTimeoutMinutes = timeouts[timeoutSpinner.selectedItemPosition]
+                auth.liveScreenShare = liveShareSwitch.isChecked
                 Toast.makeText(this, "Gemini settings saved", Toast.LENGTH_SHORT).show()
             }
             .setNeutralButton("Clear Memory ($memoryCount)") { _, _ ->
