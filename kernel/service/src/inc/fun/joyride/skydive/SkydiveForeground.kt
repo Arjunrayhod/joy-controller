@@ -23,11 +23,12 @@ class SkydiveForeground : Service() {
         private val current = MutableStateFlow<SkydiveForeground?>(null)
         val session = current.asStateFlow()
         val active get() = current.value
-        private const val UI_CAPTURE_DEBOUNCE_MS = 1600L
-        private const val TOOL_SETTLE_DELAY_MS = 450L
+        private const val UI_CAPTURE_DEBOUNCE_MS = 3000L
+        private const val TOOL_SETTLE_DELAY_MS = 250L
     }
 
     private val main = Handler(Looper.getMainLooper())
+    private val ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "Joyride-CaptureIO") }
     private val timing by lazy {
         JSONObject(assets.open("skydive/timing.json").bufferedReader().use { it.readText() })
     }
@@ -41,7 +42,7 @@ class SkydiveForeground : Service() {
     private var gemini: GeminiLiveClient? = null
     private var target: SkydiveWindows.Target? = null
 
-    private var lastUiSignature = 0
+    private var lastObservedPackage = ""
     private var lastCaptureAt = 0L
     private var lastCapWidth = 0
     private var lastCapHeight = 0
@@ -315,15 +316,22 @@ class SkydiveForeground : Service() {
     private fun scaleY(y: Float): Float =
         if (lastCapHeight > 0 && y <= lastCapHeight) y * screen.height() / lastCapHeight else y
 
-    private fun captureAndSendContext(hint: String? = null) {
+    private fun captureAndSendContext(hint: String? = null, useRealtimeImageOnly: Boolean = false) {
         val cap = capturer ?: return
-        val frame = cap.captureJpeg(quality = 65) ?: return
-        lastCapWidth = frame.width
-        lastCapHeight = frame.height
-        lastCaptureAt = SystemClock.elapsedRealtime()
-        frameCount++
         val tree = UiTreeSerializer.serialize(ax.rootInActiveWindow)
-        gemini?.sendScreenContext(frame.jpeg, tree, hint)
+        ioExecutor.execute {
+            if (active !== this) return@execute
+            val frame = cap.captureJpeg(quality = 50) ?: return@execute
+            lastCapWidth = frame.width
+            lastCapHeight = frame.height
+            lastCaptureAt = SystemClock.elapsedRealtime()
+            frameCount++
+            if (useRealtimeImageOnly) {
+                gemini?.sendRealtimeImage(frame.jpeg)
+            } else {
+                gemini?.sendScreenContext(frame.jpeg, tree, hint)
+            }
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -345,12 +353,12 @@ class SkydiveForeground : Service() {
             target = next
             generation = if (next == null) -1L else generation + 1
         }
-        // Smart Screen Capture: only send a new frame when UI structure actually changes (debounced)
-        val sig = UiTreeSerializer.uiSignature(ax.rootInActiveWindow)
+        // Smart Screen Capture: only send a lightweight realtime frame when the active app changes (debounced)
+        val pkg = ax.rootInActiveWindow?.packageName?.toString().orEmpty()
         val now = SystemClock.elapsedRealtime()
-        if (sig != 0 && sig != lastUiSignature && now - lastCaptureAt >= UI_CAPTURE_DEBOUNCE_MS) {
-            lastUiSignature = sig
-            captureAndSendContext("Screen updated")
+        if (pkg.isNotEmpty() && pkg != lastObservedPackage && now - lastCaptureAt >= UI_CAPTURE_DEBOUNCE_MS) {
+            lastObservedPackage = pkg
+            captureAndSendContext(useRealtimeImageOnly = true)
         }
     }
 
@@ -373,6 +381,7 @@ class SkydiveForeground : Service() {
         audioEngine = null
         capturer?.close()
         capturer = null
+        ioExecutor.shutdownNow()
 
         val pillShown = try {
             timedOut && reason != null && controls?.showEndPill(reason) == true

@@ -23,7 +23,7 @@ internal class GeminiAudioEngine(
     companion object {
         const val INPUT_SAMPLE_RATE = 16_000
         const val OUTPUT_SAMPLE_RATE = 24_000
-        private const val CAPTURE_CHUNK_BYTES = 1280 // 40ms @ 16kHz 16-bit mono
+        private const val CAPTURE_CHUNK_BYTES = 640 // 20ms @ 16kHz 16-bit mono for low latency
     }
 
     private val running = AtomicBoolean(false)
@@ -97,8 +97,9 @@ internal class GeminiAudioEngine(
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                         .build()
                 )
-                .setBufferSizeInBytes(minPlayBuf * 2)
+                .setBufferSizeInBytes(minPlayBuf)
                 .setTransferMode(AudioTrack.MODE_STREAM)
+                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
                 .build()
             check(track.state == AudioTrack.STATE_INITIALIZED) { "AudioTrack init failed" }
             player = track

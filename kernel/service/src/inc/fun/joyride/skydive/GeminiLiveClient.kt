@@ -130,6 +130,23 @@ internal class GeminiLiveClient(
         sendJson(payload)
     }
 
+    fun sendRealtimeImage(jpegBytes: ByteArray) {
+        if (!setupReady || closed.get()) return
+        val b64 = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        val payload = JSONObject().put(
+            "realtimeInput",
+            JSONObject().put(
+                "mediaChunks",
+                JSONArray().put(
+                    JSONObject()
+                        .put("mimeType", "image/jpeg")
+                        .put("data", b64)
+                )
+            )
+        )
+        sendJson(payload)
+    }
+
     fun sendScreenContext(jpegBytes: ByteArray, uiTreeSummary: String, promptHint: String? = null) {
         if (!setupReady || closed.get()) return
         val b64 = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
@@ -303,6 +320,18 @@ internal class GeminiLiveClient(
                                 )
                             )
                         )
+                )
+                .put(
+                    "realtimeInputConfig",
+                    JSONObject().put(
+                        "automaticActivityDetection",
+                        JSONObject()
+                            .put("disabled", false)
+                            .put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
+                            .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
+                            .put("prefixPaddingMs", 100)
+                            .put("silenceDurationMs", 350)
+                    )
                 )
                 .put(
                     "systemInstruction",

@@ -54,8 +54,8 @@ internal class ScreenCapturer(
     private fun computeSize(bounds: Rect): Pair<Int, Int> {
         val w = bounds.width().coerceAtLeast(1)
         val h = bounds.height().coerceAtLeast(1)
-        val longEdge = (270 * maxOf(w, h) / minOf(w, h)) * 2
-        return if (w > h) longEdge to 540 else 540 to longEdge
+        val longEdge = (216 * maxOf(w, h) / minOf(w, h)) * 2
+        return if (w > h) longEdge to 432 else 432 to longEdge
     }
 
     @Synchronized
@@ -88,7 +88,7 @@ internal class ScreenCapturer(
     }
 
     @Synchronized
-    fun captureJpeg(quality: Int = 65): Frame? {
+    fun captureJpeg(quality: Int = 50): Frame? {
         val r = reader ?: return null
         val image = r.acquireLatestImage() ?: return null
         return try {
