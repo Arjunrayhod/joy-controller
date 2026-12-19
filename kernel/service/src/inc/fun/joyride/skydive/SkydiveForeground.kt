@@ -203,7 +203,7 @@ class SkydiveForeground : Service() {
             "open_app" -> {
                 val query = args.optString("package_name_or_app_name")
                 val ok = LocalCommandRouter.openApp(this, query)
-                finishToolCall(id, name, ok, if (ok) "Opened $query" else "App '$query' not found")
+                finishToolCall(id, name, ok, if (ok) "Opened $query" else "App '$query' not found", delayMs = if (ok) 1200L else TOOL_SETTLE_DELAY_MS)
             }
             "navigate" -> {
                 val action = args.optString("action")
@@ -284,18 +284,36 @@ class SkydiveForeground : Service() {
                     )
                     return
                 }
-                val win = target ?: run {
-                    finishToolCall(id, name, false, "No focused editable window")
-                    return
+                val win = target
+                var ok = if (win != null) SkydiveEditor.apply(ax, win, JSONObject(), text) else false
+                if (!ok) {
+                    ok = setTextOnEditableNode(root, text)
                 }
-                val ok = SkydiveEditor.apply(ax, win, JSONObject(), text)
-                finishToolCall(id, name, ok, if (ok) "Typed text" else "Could not type text")
+                finishToolCall(id, name, ok, if (ok) "Typed text" else "Could not type text — tap the text field first")
             }
             else -> finishToolCall(id, name, false, "Unknown tool: $name")
         }
     }
 
-    private fun finishToolCall(id: String, name: String, ok: Boolean, detail: String) {
+    private fun setTextOnEditableNode(root: android.view.accessibility.AccessibilityNodeInfo?, text: String): Boolean {
+        if (root == null || text.isEmpty()) return false
+        val queue = ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::addLast)
+            if (node.isVisibleToUser && node.isEditable && !node.isPassword && !SkydiveEditor.sensitive(node.inputType)) {
+                node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS)
+                val args = Bundle().apply {
+                    putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+                }
+                if (node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return true
+            }
+        }
+        return false
+    }
+
+    private fun finishToolCall(id: String, name: String, ok: Boolean, detail: String, delayMs: Long = TOOL_SETTLE_DELAY_MS) {
         main.postDelayed({
             if (active !== this) return@postDelayed
             captureAndSendContext("Screen after $name")
@@ -307,7 +325,7 @@ class SkydiveForeground : Service() {
                     .put("detail", detail)
                     .put("ui_summary", uiSummary)
             )
-        }, TOOL_SETTLE_DELAY_MS)
+        }, delayMs)
     }
 
     private fun scaleX(x: Float): Float =
